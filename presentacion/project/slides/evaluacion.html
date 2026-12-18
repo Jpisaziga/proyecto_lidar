@@ -1,0 +1,20 @@
+<section id="evaluacion" class="sand" style="background:#E0E9E3;">
+<p class="paso">PASO 4 · EVALUACIÓN</p>
+<h2 class="title">Cómo se mide: AP, IoU y tres niveles de dificultad</h2>
+<div class="row" style="align-items:stretch;">
+<div class="card" style="flex:1;">
+<p class="head">AP (precisión media)</p>
+<p class="lab">Resume en un número, de 0 a 100, qué tan bien detecta una clase sin dejar objetos ni inventarlos. Se usa la versión R40.</p>
+</div>
+<div class="card" style="flex:1;">
+<p class="head">IoU</p>
+<p class="lab">Cuánto se solapa la caja predicha con la real. Se exige 0,70 en automóvil y 0,50 en peatón y ciclista.</p>
+</div>
+<div class="card" style="flex:1;">
+<p class="head">Fácil, moderado, difícil</p>
+<p class="lab">KITTI separa los objetos según su tamaño en la imagen, su oclusión y su truncamiento. El moderado es el valor de referencia.</p>
+</div>
+</div>
+<p class="text" style="margin-top:44px;">Se reporta el AP en 3D y también en vista aérea (BEV).</p>
+<aside>La evaluación se corre con test.py y se guarda el log completo. Si preguntan por la matriz de confusión: en detección no existe una igual a la de clasificación, porque hay que emparejar cajas y también cuentan los objetos no detectados. Por eso se usan el AP por clase y la exhaustividad por distancia. Tiempo: 2 min.</aside>
+</section>

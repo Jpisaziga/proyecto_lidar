@@ -1,0 +1,16 @@
+<section id="datos" class="sand" style="background:#E0E9E3;">
+<p class="paso">PASO 2 · DATOS</p>
+<h2 class="title">KITTI: 7481 escenas con anotaciones 3D</h2>
+<div class="row" style="align-items:flex-start;">
+<div class="col" style="width:640px;">
+<div class="card"><p class="num">3712 / 3769</p><p class="lab">escenas de entrenamiento y de validación (partición de Chen et al.)</p></div>
+<div class="card"><p class="num">40 570</p><p class="lab">objetos anotados; el 70,8 % son automóviles</p></div>
+<div class="card"><p class="num warm">4,0 %</p><p class="lab">son ciclistas; los peatones son el 11,1 %</p></div>
+</div>
+<div class="col" style="width:960px;">
+<div class="pic"><img src="/_blob/87f242bacb095df85c76b5408c01940e" alt="Distribución de objetos por clase en KITTI" style="width:920px; height:490px;"></div>
+<p class="cap">Distribución de clases en el conjunto de entrenamiento: pocos peatones y ciclistas frente a los automóviles.</p>
+</div>
+</div>
+<aside>La descarga de KITTI exige registro gratuito, y hay que bajar nubes de puntos, etiquetas, calibración e imágenes. Después se generan los índices con create_kitti_infos. Mostrar el desbalance de clases: es una razón por la que peatón y ciclista salen peor. Las etiquetas de prueba no son públicas, así que se evalúa en validación. Tiempo: 2 min.</aside>
+</section>

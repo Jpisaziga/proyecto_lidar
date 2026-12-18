@@ -1,0 +1,202 @@
+<title>Vóxeles en SECOND</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600&family=EB+Garamond:wght@500..700&display=swap">
+<style>
+/* Concepto: una vista aérea del LiDAR sobre la que se dibuja la cuadrícula de vóxeles. */
+:root {
+  --bg: #F1F5F2; --panel: #FAFCFA; --line: #C3D3CA; --fg: #10231F; --muted: #3F5550;
+  --accent: #0B7A62; --accent-soft: #CFE8DF; --warm: #8A2B5E; --pt: #10231F; --empty: #E4ECE7;
+  --font-body: 'DM Sans', Arial, sans-serif; --font-head: 'EB Garamond', Georgia, serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0E1B18; --panel: #14272A; --line: #2B4642; --fg: #E6F1EC; --muted: #A9C2BA;
+  --accent: #4CC3A3; --accent-soft: #1B4A40; --warm: #E58AB8; --pt: #E6F1EC; --empty: #12221F; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0E1B18; --panel: #14272A; --line: #2B4642; --fg: #E6F1EC; --muted: #A9C2BA;
+  --accent: #4CC3A3; --accent-soft: #1B4A40; --warm: #E58AB8; --pt: #E6F1EC; --empty: #12221F; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 17px; line-height: 1.5;
+  padding-block: 28px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 1040px; margin: 0 auto; display: grid; gap: 24px; }
+h1 { font-family: var(--font-head); font-size: clamp(32px, 6vw, 48px); line-height: 1.05; margin: 0 0 8px; text-wrap: balance; }
+.lead { color: var(--muted); max-width: 62ch; margin: 0; }
+.layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 800px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+.stage { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
+canvas { width: 100%; height: auto; aspect-ratio: 1 / 1; display: block; border-radius: 10px; cursor: crosshair; touch-action: none; }
+.side { display: grid; gap: 16px; min-width: 0; }
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; min-width: 0; }
+.box h2 { font-family: var(--font-head); font-size: 24px; margin: 0 0 10px; }
+label { display: block; font-weight: 600; margin-bottom: 6px; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.check { display: flex; gap: 10px; align-items: center; font-weight: 400; margin: 8px 0 0; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.stat { border-top: 3px solid var(--accent); padding-top: 8px; }
+.stat.warm { border-color: var(--warm); }
+.stat b { display: block; font-family: var(--font-head); font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 14px; color: var(--muted); }
+#info { min-height: 5.2em; margin: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; color: var(--muted); margin-top: 10px; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.note { font-size: 14px; color: var(--muted); margin: 0; }
+</style>
+
+<main>
+  <header>
+    <h1>Vóxeles en SECOND</h1>
+    <p class="lead">Vista desde arriba de una escena LiDAR. Cambia el tamaño de las celdas y mira cuántas se usan de verdad: SECOND solo calcula en las que tienen puntos.</p>
+  </header>
+
+  <div class="layout">
+    <div class="stage"><canvas id="cv" width="720" height="720" aria-label="Vista aérea de puntos LiDAR con una cuadrícula de celdas"></canvas></div>
+
+    <div class="side">
+      <div class="box">
+        <label for="size">Tamaño de cada celda: <span id="sizeOut"></span></label>
+        <input id="size" type="range" min="0.5" max="3" step="0.25" value="1.5">
+        <label class="check"><input id="grid" type="checkbox" checked> Mostrar la cuadrícula</label>
+        <label class="check"><input id="occ" type="checkbox" checked> Resaltar celdas con puntos</label>
+        <label class="check"><input id="mean" type="checkbox"> Mostrar el promedio de cada celda</label>
+        <div class="legend">
+          <span><i style="background:var(--pt)"></i>punto LiDAR</span>
+          <span><i style="background:var(--accent-soft);border:1px solid var(--accent)"></i>celda con puntos</span>
+          <span><i style="background:var(--warm)"></i>promedio de la celda</span>
+        </div>
+      </div>
+
+      <div class="box">
+        <h2>Cuántas celdas se calculan</h2>
+        <div class="stats">
+          <div class="stat"><b id="total">0</b><span>celdas en la cuadrícula</span></div>
+          <div class="stat warm"><b id="used">0</b><span>celdas con puntos</span></div>
+          <div class="stat"><b id="pct">0 %</b><span>del espacio se usa</span></div>
+        </div>
+      </div>
+
+      <div class="box">
+        <h2>Una celda</h2>
+        <p id="info">Pasa el cursor o toca la cuadrícula para ver qué contiene una celda.</p>
+      </div>
+    </div>
+  </div>
+
+  <p class="note">Esta escena es un ejemplo de 30 m × 30 m con puntos inventados. En SECOND real las celdas miden 0,05 m × 0,05 m en horizontal y 0,1 m en altura, y la cuadrícula es 3D. La idea es la misma: la celda de un punto sale de dividir su posición entre el tamaño de celda.</p>
+</main>
+
+<script>
+(function () {
+  var W = 30, HALF = 15;           // escena: x de 0 a 30 m hacia adelante, y de -15 a 15 m
+  var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  var sizeEl = document.getElementById('size'), sizeOut = document.getElementById('sizeOut');
+  var gridEl = document.getElementById('grid'), occEl = document.getElementById('occ'), meanEl = document.getElementById('mean');
+  var infoEl = document.getElementById('info');
+
+  function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var r = rng(7);
+  function gauss() { return (r() + r() + r() + r() - 2) / 0.58; }
+
+  var pts = [];
+  function box(cx, cy, l, w, n) { // puntos sobre los lados de un auto visto desde arriba
+    for (var i = 0; i < n; i++) {
+      var side = r(), x, y;
+      if (side < 0.45) { x = cx + (r() - 0.5) * l; y = cy - w / 2; }
+      else if (side < 0.8) { x = cx - l / 2; y = cy + (r() - 0.5) * w; }
+      else { x = cx + (r() - 0.5) * l; y = cy + w / 2; }
+      pts.push([x + gauss() * 0.05, y + gauss() * 0.05]);
+    }
+  }
+  box(7, -3, 4.2, 1.8, 70);        // automóvil cercano
+  box(12, 4.5, 4.2, 1.8, 45);      // automóvil medio
+  box(22, -5, 4.2, 1.8, 9);        // automóvil lejano: pocos puntos
+  for (var i = 0; i < 16; i++) pts.push([10 + gauss() * 0.15, -8 + gauss() * 0.15]);   // peatón
+  for (i = 0; i < 40; i++) pts.push([2 + r() * 24, 11 + gauss() * 0.1]);              // borde de una pared
+  for (i = 0; i < 40; i++) pts.push([r() * 6, (r() - 0.5) * 12]);                      // suelo cerca del sensor
+  pts = pts.filter(function (p) { return p[0] >= 0 && p[0] < W && p[1] >= -HALF && p[1] < HALF; });
+
+  var cs = 1.5, cells = {}, hover = null;
+  function css(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  function fmt(n, d) { return n.toFixed(d).replace('.', ','); }
+
+  function build() {
+    cells = {};
+    pts.forEach(function (p) {
+      var i = Math.floor(p[0] / cs), j = Math.floor((p[1] + HALF) / cs), k = i + ',' + j;
+      var c = cells[k] || (cells[k] = { i: i, j: j, n: 0, sx: 0, sy: 0 });
+      c.n++; c.sx += p[0]; c.sy += p[1];
+    });
+    var n = Math.ceil(W / cs), total = n * n, used = Object.keys(cells).length;
+    document.getElementById('total').textContent = total.toLocaleString('es-CO');
+    document.getElementById('used').textContent = used.toLocaleString('es-CO');
+    document.getElementById('pct').textContent = fmt(used / total * 100, 1) + ' %';
+    sizeOut.textContent = fmt(cs, 2) + ' m';
+  }
+
+  function toPx(x, y) { return [(y + HALF) / W * cv.width, cv.height - x / W * cv.height]; }
+
+  function draw() {
+    var S = cv.width, cell = cs / W * S;
+    ctx.clearRect(0, 0, S, S);
+    ctx.fillStyle = css('--empty'); ctx.fillRect(0, 0, S, S);
+
+    if (occEl.checked) {
+      ctx.fillStyle = css('--accent-soft'); ctx.strokeStyle = css('--accent'); ctx.lineWidth = 1.5;
+      Object.keys(cells).forEach(function (k) {
+        var c = cells[k], px = c.j * cell, py = S - (c.i + 1) * cell;
+        ctx.fillRect(px, py, cell, cell); ctx.strokeRect(px, py, cell, cell);
+      });
+    }
+    if (gridEl.checked) {
+      ctx.strokeStyle = css('--line'); ctx.lineWidth = 1; ctx.globalAlpha = 0.7; ctx.beginPath();
+      for (var g = 0; g * cs <= W + 1e-6; g++) {
+        var d = g * cell; ctx.moveTo(d, 0); ctx.lineTo(d, S); ctx.moveTo(0, S - d); ctx.lineTo(S, S - d);
+      }
+      ctx.stroke(); ctx.globalAlpha = 1;
+    }
+    if (hover) {
+      ctx.strokeStyle = css('--warm'); ctx.lineWidth = 3;
+      ctx.strokeRect(hover.j * cell, S - (hover.i + 1) * cell, cell, cell);
+    }
+    ctx.fillStyle = css('--pt');
+    pts.forEach(function (p) { var q = toPx(p[0], p[1]); ctx.beginPath(); ctx.arc(q[0], q[1], 3.2, 0, 6.2832); ctx.fill(); });
+    if (meanEl.checked) {
+      ctx.fillStyle = css('--warm');
+      Object.keys(cells).forEach(function (k) {
+        var c = cells[k], q = toPx(c.sx / c.n, c.sy / c.n);
+        ctx.beginPath(); ctx.moveTo(q[0], q[1] - 8); ctx.lineTo(q[0] + 8, q[1]); ctx.lineTo(q[0], q[1] + 8); ctx.lineTo(q[0] - 8, q[1]); ctx.closePath(); ctx.fill();
+      });
+    }
+    // sensor
+    ctx.fillStyle = css('--accent'); ctx.beginPath(); ctx.arc(S / 2, S - 6, 9, Math.PI, 0); ctx.fill();
+  }
+
+  function cellAt(ev) {
+    var b = cv.getBoundingClientRect(), t = ev.touches ? ev.touches[0] : ev;
+    var px = (t.clientX - b.left) / b.width * W - HALF, x = W - (t.clientY - b.top) / b.height * W;
+    var i = Math.floor(x / cs), j = Math.floor((px + HALF) / cs);
+    if (i < 0 || j < 0 || i >= Math.ceil(W / cs) || j >= Math.ceil(W / cs)) return null;
+    return { i: i, j: j };
+  }
+  function showInfo(h) {
+    hover = h;
+    if (!h) { infoEl.textContent = 'Pasa el cursor o toca la cuadrícula para ver qué contiene una celda.'; return; }
+    var c = cells[h.i + ',' + h.j];
+    var x0 = h.i * cs, y0 = h.j * cs - HALF;
+    if (!c) { infoEl.textContent = 'Celda vacía (de ' + fmt(x0, 2) + ' a ' + fmt(x0 + cs, 2) + ' m hacia adelante). No se guarda ni se calcula nada.'; }
+    else { infoEl.textContent = 'Celda con ' + c.n + (c.n === 1 ? ' punto' : ' puntos') + '. Su vector es el promedio: x = ' + fmt(c.sx / c.n, 2) + ' m, y = ' + fmt(c.sy / c.n, 2) + ' m. Esto es lo que entra a la convolución dispersa.'; }
+  }
+  function onMove(ev) { showInfo(cellAt(ev)); draw(); }
+  cv.addEventListener('mousemove', onMove);
+  cv.addEventListener('touchstart', onMove, { passive: true });
+  cv.addEventListener('touchmove', onMove, { passive: true });
+  cv.addEventListener('mouseleave', function () { showInfo(null); draw(); });
+
+  sizeEl.addEventListener('input', function () { cs = parseFloat(sizeEl.value); hover = null; build(); showInfo(null); draw(); });
+  [gridEl, occEl, meanEl].forEach(function (e) { e.addEventListener('change', draw); });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
+  new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  build(); draw();
+})();
+</script>

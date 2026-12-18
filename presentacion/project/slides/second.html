@@ -1,0 +1,19 @@
+<section id="second" class="sand" style="background:#E0E9E3;">
+<p class="eyebrow">SECOND · QUÉ ES</p>
+<h2 class="title">Un detector 3D que solo calcula donde hay puntos</h2>
+<div class="row" style="align-items:stretch;">
+<div class="card" style="flex:1;">
+<p class="head">Qué significa</p>
+<p class="lab">Sparsely Embedded Convolutional Detection (Yan et al., 2018). Recibe una nube de puntos LiDAR y devuelve cajas 3D con su clase y un puntaje de confianza.</p>
+</div>
+<div class="card" style="flex:1;">
+<p class="head">Qué mejora</p>
+<p class="lab">Parte de VoxelNet, que procesaba todo el espacio 3D, incluso el vacío. SECOND usa convolución dispersa: solo calcula en las celdas que tienen puntos. Es más rápido y gasta menos memoria.</p>
+</div>
+<div class="card" style="flex:1;">
+<p class="head">Por qué se eligió</p>
+<p class="lab">Es una línea base muy conocida en KITTI, está implementada en OpenPCDet y entrena en una GPU de 8 GB como la RTX 5060 de este proyecto.</p>
+</div>
+</div>
+<aside>Aquí se presenta SECOND. La idea clave para explicar fácil: una escena LiDAR es casi toda espacio vacío, así que no tiene sentido hacer cuentas en el vacío. SECOND solo calcula donde hay puntos. Tiempo: 2 min.</aside>
+</section>

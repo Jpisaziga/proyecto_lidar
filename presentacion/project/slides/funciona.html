@@ -1,0 +1,13 @@
+<section id="funciona" class="light" style="background:#F1F5F2;">
+<p class="eyebrow">SECOND · CÓMO FUNCIONA</p>
+<h2 class="title">Cinco etapas, de los puntos a las cajas</h2>
+<div class="row" style="align-items:stretch;">
+<div class="step" style="flex:1;"><p class="n">1</p><p class="h">Vóxeles</p><p class="d">El espacio se divide en celdas 3D. Cada celda con puntos se resume con el promedio de ellos.</p></div>
+<div class="step" style="flex:1;"><p class="n">2</p><p class="h">Convolución dispersa 3D</p><p class="d">Solo se calcula en las celdas con puntos. Aprende la forma de los objetos.</p></div>
+<div class="step" style="flex:1;"><p class="n">3</p><p class="h">Vista aérea</p><p class="d">El volumen se aplana en una imagen vista desde arriba, con muchos canales.</p></div>
+<div class="step" style="flex:1;"><p class="n">4</p><p class="h">Red 2D</p><p class="d">Una red convolucional común busca objetos en esa vista aérea.</p></div>
+<div class="step out" style="flex:1;"><p class="n">5</p><p class="h">Cabeza de detección</p><p class="d">Cajas de referencia (anclas) se ajustan hasta dar clase, tamaño, giro y puntaje.</p></div>
+</div>
+<p class="text" style="margin-top:44px;">Se usó la implementación de OpenPCDet 0.6.0 con la configuración estándar de SECOND para KITTI.</p>
+<aside>Recorrer las cinco etapas de izquierda a derecha, una frase por etapa. Lo importante es la 2: ahí está la diferencia de SECOND con otros detectores. Las etapas 3 y 4 trabajan sobre una imagen aérea, por eso el modelo mide también el AP en vista aérea (BEV). Tiempo: 3 min.</aside>
+</section>

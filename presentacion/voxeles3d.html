@@ -1,0 +1,256 @@
+<title>Vóxeles 3D en SECOND</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600&family=EB+Garamond:wght@500..700&display=swap">
+<style>
+/* Concepto: la escena LiDAR en 3D, con los vóxeles ocupados como cajas sobre los puntos. */
+:root {
+  --bg: #F1F5F2; --panel: #FAFCFA; --line: #C3D3CA; --fg: #10231F; --muted: #3F5550;
+  --accent: #0B7A62; --warm: #8A2B5E; --pt: #10231F; --scene: #E4ECE7;
+  --font-body: 'DM Sans', Arial, sans-serif; --font-head: 'EB Garamond', Georgia, serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0E1B18; --panel: #14272A; --line: #2B4642; --fg: #E6F1EC; --muted: #A9C2BA;
+  --accent: #4CC3A3; --warm: #E58AB8; --pt: #E6F1EC; --scene: #0A1412; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0E1B18; --panel: #14272A; --line: #2B4642; --fg: #E6F1EC; --muted: #A9C2BA;
+  --accent: #4CC3A3; --warm: #E58AB8; --pt: #E6F1EC; --scene: #0A1412; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 17px; line-height: 1.5;
+  padding-block: 28px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+main { max-width: 1100px; margin: 0 auto; display: grid; gap: 24px; }
+h1 { font-family: var(--font-head); font-size: clamp(32px, 6vw, 48px); line-height: 1.05; margin: 0 0 8px; text-wrap: balance; }
+.lead { color: var(--muted); max-width: 64ch; margin: 0; }
+.layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+.stage { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 10px; }
+#view { width: 100%; aspect-ratio: 4 / 3; min-height: 320px; border-radius: 10px; overflow: hidden; position: relative; background: var(--scene); }
+#view canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.hint { font-size: 14px; color: var(--muted); margin: 8px 4px 0; }
+.side { display: grid; gap: 16px; min-width: 0; }
+.box { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; min-width: 0; }
+.box h2 { font-family: var(--font-head); font-size: 24px; margin: 0 0 10px; }
+label { display: block; font-weight: 600; margin-bottom: 6px; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.check { display: flex; gap: 10px; align-items: center; font-weight: 400; margin: 8px 0 0; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.stat { border-top: 3px solid var(--accent); padding-top: 8px; }
+.stat.warm { border-color: var(--warm); }
+.stat b { display: block; font-family: var(--font-head); font-size: 28px; line-height: 1; font-variant-numeric: tabular-nums; }
+.stat span { font-size: 14px; color: var(--muted); }
+#info { min-height: 6em; margin: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 14px; color: var(--muted); margin-top: 10px; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.note { font-size: 14px; color: var(--muted); margin: 0; }
+</style>
+
+<main>
+  <header>
+    <h1>Vóxeles 3D en SECOND</h1>
+    <p class="lead">Una escena LiDAR en tres dimensiones. Gira la vista, cambia el tamaño de las celdas y mira que los vóxeles ocupados son una fracción muy pequeña del espacio.</p>
+  </header>
+
+  <div class="layout">
+    <div>
+      <div class="stage"><div id="view" aria-label="Escena LiDAR en 3D con vóxeles"></div></div>
+      <p class="hint">Arrastra para girar, rueda o pellizca para acercar, y pasa el cursor sobre un vóxel para ver su contenido.</p>
+    </div>
+
+    <div class="side">
+      <div class="box">
+        <label for="size">Tamaño de cada vóxel: <span id="sizeOut"></span></label>
+        <input id="size" type="range" min="0.5" max="2" step="0.25" value="1">
+        <label class="check"><input id="showVox" type="checkbox" checked> Mostrar vóxeles con puntos</label>
+        <label class="check"><input id="showPts" type="checkbox" checked> Mostrar puntos LiDAR</label>
+        <label class="check"><input id="showMean" type="checkbox"> Mostrar el promedio de cada vóxel</label>
+        <div class="legend">
+          <span><i style="background:var(--pt)"></i>punto LiDAR</span>
+          <span><i style="background:var(--accent)"></i>vóxel con puntos</span>
+          <span><i style="background:var(--warm)"></i>promedio / selección</span>
+        </div>
+      </div>
+
+      <div class="box">
+        <h2>Cuántos vóxeles se calculan</h2>
+        <div class="stats">
+          <div class="stat"><b id="total">0</b><span>vóxeles en el volumen</span></div>
+          <div class="stat warm"><b id="used">0</b><span>con puntos</span></div>
+          <div class="stat"><b id="pct">0 %</b><span>del volumen</span></div>
+        </div>
+      </div>
+
+      <div class="box">
+        <h2>Un vóxel</h2>
+        <p id="info">Pasa el cursor sobre una caja para ver cuántos puntos tiene y su promedio.</p>
+      </div>
+    </div>
+  </div>
+
+  <p class="note">La escena es un ejemplo de 20 m × 20 m × 4 m con puntos inventados: dos automóviles, un peatón, una pared y el suelo, que el LiDAR ve como anillos alrededor del sensor. En SECOND real los vóxeles miden 0,05 m × 0,05 m × 0,1 m, así que son mucho más pequeños y mucho más numerosos, pero la lógica es la misma. El sensor es el cilindro en el origen.</p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function () {
+  var LX = 20, LY = 20, LZ = 4, Y0 = -10, Z0 = -2, GROUND = -1.7;
+  var view = document.getElementById('view');
+  var sizeEl = document.getElementById('size');
+  var vEl = document.getElementById('showVox'), pEl = document.getElementById('showPts'), mEl = document.getElementById('showMean');
+  var infoEl = document.getElementById('info');
+  var infoDefault = infoEl.textContent;
+
+  function css(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  function fmt(n, d) { return n.toFixed(d).replace('.', ','); }
+
+  function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  var r = rng(11);
+  function gauss() { return (r() + r() + r() + r() - 2) / 0.58; }
+
+  /* --- puntos de ejemplo --- */
+  var pts = [];
+  function add(x, y, z) { if (x >= 0 && x < LX && y >= Y0 && y < Y0 + LY && z >= Z0 && z < Z0 + LZ) pts.push([x, y, z]); }
+  function ground() { // anillos del LiDAR sobre el suelo
+    for (var rad = 3; rad <= 19; rad += 1.1) {
+      var n = Math.round(rad * 9);
+      for (var a = 0; a < n; a++) {
+        var ang = -1.2 + (a / n) * 2.4;
+        add(rad * Math.cos(ang), rad * Math.sin(ang), GROUND + gauss() * 0.02);
+      }
+    }
+  }
+  function car(cx, cy, l, w, h, n) { // solo las caras que mira el sensor, más el techo
+    for (var i = 0; i < n; i++) {
+      var s = r(), x, y, z = GROUND + 0.15 + r() * h;
+      if (s < 0.4) { x = cx - l / 2; y = cy + (r() - 0.5) * w; }
+      else if (s < 0.75) { x = cx + (r() - 0.5) * l; y = cy - Math.sign(cy) * w / 2; }
+      else { x = cx + (r() - 0.5) * l; y = cy + (r() - 0.5) * w; z = GROUND + 0.15 + h; }
+      add(x + gauss() * 0.03, y + gauss() * 0.03, z);
+    }
+  }
+  ground();
+  car(7, -3, 4.2, 1.8, 1.4, 420);
+  car(12, 4.5, 4.2, 1.8, 1.4, 260);
+  car(18, -5.5, 4.2, 1.8, 1.4, 40);
+  for (var i = 0; i < 90; i++) { var a = r() * 6.28; add(9 + 0.25 * Math.cos(a), -8 + 0.25 * Math.sin(a), GROUND + r() * 1.7); } // peatón
+  for (i = 0; i < 260; i++) add(3 + r() * 15, 9 + gauss() * 0.04, GROUND + r() * 2.6); // pared
+
+  /* --- escena three.js --- */
+  var renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  view.appendChild(renderer.domElement);
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(48, 4 / 3, 0.1, 200);
+  camera.up.set(0, 0, 1);
+  camera.position.set(-9, -17, 9);
+  var controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.target.set(9, 0, -1);
+  controls.enableDamping = true;
+  controls.update();
+
+  var ptsObj, voxMesh, voxEdges, meanObj, selBox, sensor, floor, cells = [], cs = 1, ptsGeo;
+  var raycaster = new THREE.Raycaster(), mouse = new THREE.Vector2(), hoverId = -1;
+
+  ptsGeo = new THREE.BufferGeometry();
+  ptsGeo.setAttribute('position', new THREE.Float32BufferAttribute(pts.reduce(function (a, p) { a.push(p[0], p[1], p[2]); return a; }, []), 3));
+  ptsObj = new THREE.Points(ptsGeo, new THREE.PointsMaterial({ size: 3.5, sizeAttenuation: false }));
+  scene.add(ptsObj);
+
+  sensor = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.5, 20), new THREE.MeshBasicMaterial());
+  sensor.rotation.x = Math.PI / 2; scene.add(sensor);
+
+  floor = new THREE.GridHelper(20, 20, 0x888888, 0x888888);
+  floor.rotation.x = Math.PI / 2; floor.position.set(10, 0, GROUND - 0.02);
+  floor.material.transparent = true; floor.material.opacity = 0.25; scene.add(floor);
+
+  function disposeObj(o) { if (!o) return; scene.remove(o); if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }
+
+  function build() {
+    disposeObj(voxMesh); disposeObj(voxEdges); disposeObj(meanObj); disposeObj(selBox);
+    var map = {}; cells = [];
+    pts.forEach(function (p) {
+      var i = Math.floor(p[0] / cs), j = Math.floor((p[1] - Y0) / cs), k = Math.floor((p[2] - Z0) / cs), key = i + ',' + j + ',' + k;
+      var c = map[key]; if (!c) { c = map[key] = { i: i, j: j, k: k, n: 0, sx: 0, sy: 0, sz: 0 }; cells.push(c); }
+      c.n++; c.sx += p[0]; c.sy += p[1]; c.sz += p[2];
+    });
+    var nx = Math.ceil(LX / cs), ny = Math.ceil(LY / cs), nz = Math.ceil(LZ / cs), total = nx * ny * nz;
+    document.getElementById('total').textContent = total.toLocaleString('es-CO');
+    document.getElementById('used').textContent = cells.length.toLocaleString('es-CO');
+    document.getElementById('pct').textContent = fmt(cells.length / total * 100, 1) + ' %';
+    document.getElementById('sizeOut').textContent = fmt(cs, 2) + ' m';
+
+    var box = new THREE.BoxGeometry(cs, cs, cs);
+    voxMesh = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.2, depthWrite: false }), cells.length);
+    var m = new THREE.Matrix4(), edge = [], h = cs / 2;
+    var corners = [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
+    var pairs = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+    cells.forEach(function (c, idx) {
+      var cx = (c.i + 0.5) * cs, cy = Y0 + (c.j + 0.5) * cs, cz = Z0 + (c.k + 0.5) * cs;
+      m.makeTranslation(cx, cy, cz); voxMesh.setMatrixAt(idx, m);
+      pairs.forEach(function (pr) { var a = corners[pr[0]], b = corners[pr[1]];
+        edge.push(cx + a[0] * h, cy + a[1] * h, cz + a[2] * h, cx + b[0] * h, cy + b[1] * h, cz + b[2] * h); });
+    });
+    voxMesh.instanceMatrix.needsUpdate = true;
+    var eg = new THREE.BufferGeometry(); eg.setAttribute('position', new THREE.Float32BufferAttribute(edge, 3));
+    voxEdges = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ transparent: true, opacity: 0.7 }));
+
+    var sg = new THREE.SphereGeometry(Math.max(0.09, cs * 0.09), 10, 8);
+    meanObj = new THREE.InstancedMesh(sg, new THREE.MeshBasicMaterial(), cells.length);
+    cells.forEach(function (c, idx) { m.makeTranslation(c.sx / c.n, c.sy / c.n, c.sz / c.n); meanObj.setMatrixAt(idx, m); });
+    meanObj.instanceMatrix.needsUpdate = true;
+
+    selBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(cs, cs, cs)), new THREE.LineBasicMaterial());
+    selBox.visible = false;
+    scene.add(voxMesh); scene.add(voxEdges); scene.add(meanObj); scene.add(selBox);
+    hoverId = -1; infoEl.textContent = infoDefault;
+    applyColors(); applyVisibility();
+  }
+
+  function applyColors() {
+    var accent = new THREE.Color(css('--accent')), warm = new THREE.Color(css('--warm'));
+    renderer.setClearColor(new THREE.Color(css('--scene')), 1);
+    ptsObj.material.color.set(css('--pt'));
+    sensor.material.color.set(css('--accent'));
+    floor.material.color.set(css('--muted'));
+    if (voxMesh) { voxMesh.material.color.copy(accent); voxEdges.material.color.copy(accent); meanObj.material.color.copy(warm); selBox.material.color.copy(warm); }
+  }
+  function applyVisibility() {
+    ptsObj.visible = pEl.checked;
+    if (voxMesh) { voxMesh.visible = vEl.checked; voxEdges.visible = vEl.checked; meanObj.visible = mEl.checked; }
+  }
+
+  function resize() {
+    var w = view.clientWidth, h = view.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize);
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(view);
+
+  function hover(ev) {
+    if (!voxMesh || !voxMesh.visible) return;
+    var b = renderer.domElement.getBoundingClientRect();
+    mouse.x = (ev.clientX - b.left) / b.width * 2 - 1; mouse.y = -((ev.clientY - b.top) / b.height) * 2 + 1;
+    raycaster.setFromCamera(mouse, camera);
+    var hit = raycaster.intersectObject(voxMesh)[0];
+    if (!hit) { selBox.visible = false; if (hoverId !== -1) { hoverId = -1; infoEl.textContent = infoDefault; } return; }
+    if (hit.instanceId === hoverId) return;
+    hoverId = hit.instanceId;
+    var c = cells[hoverId];
+    selBox.position.set((c.i + 0.5) * cs, Y0 + (c.j + 0.5) * cs, Z0 + (c.k + 0.5) * cs); selBox.visible = true;
+    infoEl.textContent = 'Vóxel con ' + c.n + (c.n === 1 ? ' punto' : ' puntos') + '. Su vector es el promedio: x = ' + fmt(c.sx / c.n, 2) +
+      ' m, y = ' + fmt(c.sy / c.n, 2) + ' m, z = ' + fmt(c.sz / c.n, 2) + ' m. Esto es lo que entra a la convolución dispersa.';
+  }
+  renderer.domElement.addEventListener('pointermove', function (e) { if (e.buttons === 0) hover(e); });
+  renderer.domElement.addEventListener('pointerleave', function () { if (selBox) selBox.visible = false; hoverId = -1; infoEl.textContent = infoDefault; });
+
+  sizeEl.addEventListener('input', function () { cs = parseFloat(sizeEl.value); build(); });
+  [vEl, pEl, mEl].forEach(function (e) { e.addEventListener('change', applyVisibility); });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyColors);
+  new MutationObserver(applyColors).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  build(); resize();
+  (function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+})();
+</script>

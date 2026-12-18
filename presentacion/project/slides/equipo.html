@@ -1,0 +1,15 @@
+<section id="equipo" class="light" style="background:#F1F5F2;">
+<p class="paso">PASOS 0 Y 1 · EQUIPO Y ENTORNO</p>
+<h2 class="title">Una GPU NVIDIA y un entorno donde las versiones coinciden</h2>
+<div class="row" style="align-items:stretch;">
+<div class="col" style="flex:1;">
+<div class="card"><p class="head">Hardware</p><p class="lab">NVIDIA GeForce RTX 5060, 8 GB de memoria, controlador 610.88</p></div>
+<div class="card"><p class="head">Sistema</p><p class="lab">WSL2 con Ubuntu, porque OpenPCDet compila extensiones CUDA y en Windows nativo suele fallar</p></div>
+</div>
+<div class="col" style="flex:1;">
+<div class="card"><p class="head">Software</p><p class="lab">Python 3.9.25, PyTorch 2.7.1 con CUDA 12.8, spconv 2.3.8, OpenPCDet 0.6.0</p></div>
+<div class="card"><p class="head">Lo más delicado</p><p class="lab">PyTorch, spconv y CUDA tienen que coincidir. Además hubo que aplicar un parche en la carga de pesos, documentado en el informe.</p></div>
+</div>
+</div>
+<aside>Este es el paso 0 y 1 de la guía: revisar la GPU con nvidia-smi y crear el entorno. Si preguntan por qué WSL: la compilación de OpenPCDet en Windows nativo suele fallar. Tiempo: 1 min.</aside>
+</section>
